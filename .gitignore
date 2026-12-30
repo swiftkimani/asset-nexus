@@ -49,3 +49,9 @@ next-env.d.ts
 # ai / agent config files
 AGENTS.md
 CLAUDE.md
+
+# test artefacts
+.e2e/
+test-results/
+playwright-report/
+playwright/.cache/
