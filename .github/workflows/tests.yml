@@ -1,0 +1,67 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  E2E_PORT: "3100"
+  TURSO_DATABASE_URL: "file:./.e2e/test.db"
+  SECRET_KEY: "ci-secret-not-a-real-key"
+  NEXT_PUBLIC_BASE_URL: "http://127.0.0.1:3100"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: "npm" }
+      - run: npm ci
+      - run: npm run lint
+
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: "npm" }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/support/reset-db.mjs
+      - run: npm run build
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: playwright
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: "npm" }
+      - run: npm ci
+      - run: node tests/support/reset-db.mjs
+      - run: npm run build
+      - name: Start the application
+        run: |
+          npm run start -- -p 3100 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:3100 >/dev/null && echo "up after ${i}s" && exit 0
+            sleep 1
+          done
+          echo "the application never came up" >&2; exit 1
+      - uses: grafana/setup-k6-action@v1
+      - name: Run the load profile
+        run: k6 run tests/load/assets-list.js
+        env:
+          BASE_URL: http://127.0.0.1:3100
