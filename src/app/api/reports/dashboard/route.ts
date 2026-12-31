@@ -44,7 +44,7 @@ export async function GET() {
     disposed_assets: (disposedAssets.rows[0] as unknown as { count: number }).count,
     inactive_assets: (inactiveAssets.rows[0] as unknown as { count: number }).count,
     utilization_rate: utilizationRate,
-    status_breakdown: (statusBreakdown.rows as unknown as { status: string; count: number }[]),
+    assets_by_status: (statusBreakdown.rows as unknown as { status: string; count: number }[]),
     assets_by_category: (assetsByCategory.rows as unknown as { name: string; count: number }[]),
     assignments_by_month: (assignmentsByMonth.rows as unknown as { month: string; count: number }[]),
     department_assets: (departmentAssets.rows as unknown as { department: string; count: number }[]),
